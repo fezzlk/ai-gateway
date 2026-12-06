@@ -80,9 +80,11 @@ def test_remote_claude_does_not_start_when_blocked(monkeypatch):
 def test_credentials_are_not_returned(monkeypatch):
     monkeypatch.setattr(config, "GITHUB_PERSONAL_ACCESS_TOKEN", "github_pat_secret")
     monkeypatch.setattr(config, "LINEAR_API_KEY", "lin_api_secret")
+    monkeypatch.setattr(config, "PLANE_API_KEY", "plane_api_secret")
     command = ssh_runner._with_agent_credentials("true")
     assert "github_pat_secret" in command
     assert "lin_api_secret" in command
+    assert "PLANE_API_KEY=plane_api_secret" in command
     assert "GIT_CONFIG_KEY_0=credential.helper" in command
     assert "password=$GITHUB_PERSONAL_ACCESS_TOKEN" in command
     # The helper is command construction only; diagnostics never echo this string.

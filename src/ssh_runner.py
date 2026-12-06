@@ -136,6 +136,8 @@ def _with_agent_credentials(remote_cmd: str) -> str:
         ])
     if config.LINEAR_API_KEY:
         assignments.append(f"LINEAR_API_KEY={shlex.quote(config.LINEAR_API_KEY)}")
+    if config.PLANE_API_KEY:
+        assignments.append(f"PLANE_API_KEY={shlex.quote(config.PLANE_API_KEY)}")
     if config.LINEAR_WRITE_ALLOWED:
         assignments.append(
             f"LINEAR_WRITE_ALLOWED={shlex.quote(config.LINEAR_WRITE_ALLOWED)}"
