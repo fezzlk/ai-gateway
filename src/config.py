@@ -89,3 +89,6 @@ LINEAR_API_KEY = os.environ.get("LINEAR_API_KEY", "")
 # Explicit opt-in flag passed to SSH sessions; Linear writes are refused
 # unless this is set, even if LINEAR_API_KEY is present.
 LINEAR_WRITE_ALLOWED = os.environ.get("LINEAR_WRITE_ALLOWED", "")
+# Plane API key injected into SSH sessions: non-interactive SSH cannot read
+# the Mac login Keychain, so kobito's credential helper prefers this value.
+PLANE_API_KEY = os.environ.get("PLANE_API_KEY", "")
