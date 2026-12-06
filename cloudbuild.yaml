@@ -41,7 +41,7 @@ substitutions:
   # none over non-interactive SSH). Adjust the mcp__*__* entries to match
   # whichever MCP servers are configured on your own Mac.
   # Write is separate from Edit and must be allowed for new file creation.
-  _CLAUDE_ALLOWED_TOOLS: "Bash,Read,Write,Edit,mcp__linear__*,mcp__github__*,mcp__github-actions__*"
+  _CLAUDE_ALLOWED_TOOLS: "Bash,Read,Write,Edit,mcp__linear__*,mcp__github__*,mcp__github-actions__*,mcp__plane__*"
 
 steps:
   - id: "build"
