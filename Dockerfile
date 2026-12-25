@@ -1,6 +1,6 @@
 FROM docker.io/tailscale/tailscale:stable AS tailscale
 
-FROM python:3.11-slim
+FROM python:3.14-slim
 WORKDIR /app
 
 # openssh-client provides the `ssh` binary; tailscale binaries are copied
