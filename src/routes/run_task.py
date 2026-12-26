@@ -42,11 +42,16 @@ _HEALTH_CHECK_STEPS = (
 )
 
 
+# kobito only runs between 02:00 and 07:59 JST and the check runs at 22:00, so the
+# last run is normally about 15 hours old. 21 hours means "nothing ran last night".
+_MISSING_AFTER_SECONDS = 21 * 60 * 60
+
+
 @run_task_blueprint.route("/kobito-health", methods=["POST"])
 def kobito_health():
     code, output = _board_command(
         "run", "list", "--source", "kobito", "--json",
-        "--stale-after", "900", "--missing-after", "14400",
+        "--stale-after", "900", "--missing-after", str(_MISSING_AFTER_SECONDS),
     )
     if code:
         send_dm("[kobito] Macに接続できません（停止検知）。Macの電源・スリープ・Tailscaleを確認してください。")

@@ -90,7 +90,7 @@ Board・kobitoの通知と承認はSlackに一本化した。LINE Messaging API�
 
 kobitoの実行に使うagent（Claude Code / Codex）は、実行のたびにMacの`project_slack.py agent`（`~/.config/kobito/projects.json`の`agent`）で決まる。切り替えにデプロイは要らない。決まったagentはその実行の最後まで固定し、失敗しても、もう一方のagentでは実行しない。選択を読めないとき、またはCodexが選ばれたのに`CODEX_ENABLED`がfalseのときは、503を返して何も始めない。Boardの実行記録のtriggerは`cloud-scheduler/<agent>`、SSEの最初のイベントは`agent_selected`。CodexはMacの`codex_bin`で`codex exec --json -s danger-full-access -c approval_policy="never"`として実行する。
 
-`POST /api/kobito-health`は、heartbeatが15分以上停止した実行、4時間以上起動が確認できない状態、連続失敗を検査する。別のCloud Scheduler等から15分間隔で呼び出すことで、通常のkobitoトリガー自体が止まった場合も検知できる。認証は他の`/api/*`と同じBearer tokenを使う。異常（stale・missing・degraded）やMacに接続できないときは、このサービスから直接SlackのDM（`SLACK_BOT_TOKEN`のボット、宛先は`SLACK_ALERT_USER_ID`）で通知する。Macが止まっていても届くようにするため、Mac側の受付を経由しない（FEZ-282）。Boardには記録だけを残し、Board経由の通知はしない。
+`POST /api/kobito-health`は、heartbeatが15分以上停止した実行、21時間以上起動が確認できない状態、連続失敗を検査する。別のCloud Schedulerから1日1回（22時）呼び出すことで、通常のkobitoトリガー自体が止まった場合も検知できる。21時間は、kobitoが2〜7時台だけ動く前提で「前夜に一度も動いていない」を表す。実行時間帯か検知の時刻を変えるときは、この値（`src/routes/run_task.py`の`_MISSING_AFTER_SECONDS`）も見直す。認証は他の`/api/*`と同じBearer tokenを使う。異常（stale・missing・degraded）やMacに接続できないときは、このサービスから直接SlackのDM（`SLACK_BOT_TOKEN`のボット、宛先は`SLACK_ALERT_USER_ID`）で通知する。Macが止まっていても届くようにするため、Mac側の受付を経由しない（FEZ-282）。Boardには記録だけを残し、Board経由の通知はしない。
 
 ### ai-gateway自体の停止検知
 

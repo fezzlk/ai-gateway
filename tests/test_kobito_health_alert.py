@@ -66,6 +66,15 @@ def test_stale_run_records_silently_on_board_and_sends_dm(health):
     assert len(dms) == 1 and "stale" in dms[0]
 
 
+def test_missing_threshold_spans_from_last_night_to_the_evening_check(health):
+    # Runs happen 02:00-07:59 JST and the check at 22:00. 4 hours made every healthy day "missing".
+    call, board, _ = health
+    call((0, json.dumps({"health": "healthy"})))
+    command = board[0][0]
+    hours = int(command[command.index("--missing-after") + 1]) / 3600
+    assert 22 - 2 < hours < 24
+
+
 def test_healthy_resolves_without_dm(health):
     call, board, dms = health
     call((0, json.dumps({"health": "healthy"})))
