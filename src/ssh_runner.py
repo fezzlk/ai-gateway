@@ -12,6 +12,27 @@ import config
 _REPO_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 # Absolute executable path reported by the Mac; no shell metacharacters or "..".
 _BIN_PATH_RE = re.compile(r"^/(?!.*\.\.)[A-Za-z0-9._/-]+$")
+# ssh(1) exits with 255 when ssh itself fails (connect, auth, ProxyCommand);
+# otherwise it passes through the remote command's exit status. A remote
+# command that itself exits 255 cannot be told apart from this.
+_SSH_FAILURE_EXIT_CODE = 255
+
+
+def remote_exit_error(returncode: int) -> dict:
+    """Describe a non-zero ssh exit as either an SSH failure or an agent failure."""
+    if returncode == _SSH_FAILURE_EXIT_CODE:
+        return {
+            "type": "gateway_error",
+            "reason": "ssh_connection",
+            "exit_code": returncode,
+            "message": "SSH接続の失敗（ssh exited with code 255）: Mac・Tailscale・SSHを確認してください",
+        }
+    return {
+        "type": "gateway_error",
+        "reason": "agent_exit",
+        "exit_code": returncode,
+        "message": f"エージェントが終了コード{returncode}で失敗しました（SSH接続は成功）",
+    }
 
 
 def is_valid_repo_name(repo: str) -> bool:
@@ -243,4 +264,4 @@ def run_remote_agent(
 
     process.wait()
     if process.returncode != 0:
-        yield f'{{"type":"gateway_error","message":"ssh exited with code {process.returncode}"}}'
+        yield json.dumps(remote_exit_error(process.returncode), ensure_ascii=False)

@@ -83,6 +83,13 @@ def kobito_health():
     return jsonify(health)
 
 
+def _recovery_steps(reason):
+    if reason == "agent_exit":
+        return ("Macへの接続はできています。Mac上でエージェント（claude/codex）の出力を確認し、"
+                "認証切れ・利用上限・設定の誤りがないか確認してください。")
+    return "Macの起動、Tailscale、SSH接続、接続preflightの順に確認してください。"
+
+
 class _KobitoRunTracker:
     def __init__(self, agent="claude"):
         self.agent = agent
@@ -117,7 +124,7 @@ class _KobitoRunTracker:
         if code:
             logger.warning("could not record kobito heartbeat: exit=%s", code)
 
-    def finish(self, outcome, summary):
+    def finish(self, outcome, summary, reason=None):
         self.stop_event.set()
         if self.thread:
             self.thread.join(timeout=1)
@@ -135,7 +142,7 @@ class _KobitoRunTracker:
                 "--type", "action_required", "--dedupe-key", "kobito-health",
                 "--title", "kobito実行基盤の確認が必要です",
                 "--body", f"原因: {summary}\nエージェント: {self.agent}\n影響: 今回のkobito作業は開始または完了できませんでした。\n"
-                "対処: Macの起動、Tailscale、SSH接続、接続preflightの順に確認してください。\n"
+                f"対処: {_recovery_steps(reason)}\n"
                 "再試行: 次の3時間ごとの定期実行で自動再試行します。",
             )
         else:
@@ -208,6 +215,7 @@ def run_task():
         tracker = _KobitoRunTracker(agent["agent"]) if _is_kobito_run(prompt, source) else None
         failed = False
         failure_message = None
+        failure_reason = None
         if tracker:
             tracker.start()
         with traced_claude_run(source, repo) as span:
@@ -230,9 +238,11 @@ def run_task():
                     if event.get("type") == "gateway_error":
                         failed = True
                         failure_message = event.get("message") or "gateway error"
+                        failure_reason = event.get("reason")
                     elif event.get("type") == "turn.failed":
                         # Codex reports a failed turn (e.g. usage limit) as an event.
                         failed = True
+                        failure_reason = "agent_exit"
                         failure_message = "codex turn failed: " + str(
                             (event.get("error") or {}).get("message", ""))[:300]
                     yield from to_sse_frames([line])
@@ -247,6 +257,7 @@ def run_task():
                         "failed" if failed else "completed",
                         failure_message or "gatewayまたはSSHエラーで終了"
                         if failed else f"{agent['agent']}セッションが終了",
+                        reason=failure_reason,
                     )
 
     return Response(
