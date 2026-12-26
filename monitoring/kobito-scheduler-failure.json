@@ -1,0 +1,24 @@
+{
+  "displayName": "kobito: Cloud Scheduler job failed",
+  "documentation": {
+    "mimeType": "text/markdown",
+    "content": "Cloud Scheduler のジョブ `${log.extracted_label.job}` が失敗しました（HTTP `${log.extracted_label.http_status}`）。kobito の実行か停止検知が動いていません。\n\n確認する順番:\n\n1. **Mac**: 電源・スリープ・Tailscale の接続。`kobito-health-monitor` が動いていれば、Slack の DM にも届いています。\n2. **Cloud Run のログ**（`ai-gateway`）: 起動に失敗していないか。`invalid key` があれば Tailscale の認証です（README の Tailscale authentication）。\n3. **Cloud Scheduler のログ**: 失敗した時刻と範囲。\n\n続いている間は1日1回だけ通知します。"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "kobito-* job attempt failed",
+      "conditionMatchedLog": {
+        "filter": "resource.type=\"cloud_scheduler_job\" AND resource.labels.job_id=~\"^kobito-\" AND severity>=ERROR",
+        "labelExtractors": {
+          "job": "EXTRACT(resource.labels.job_id)",
+          "http_status": "EXTRACT(httpRequest.status)"
+        }
+      }
+    }
+  ],
+  "alertStrategy": {
+    "notificationRateLimit": { "period": "86400s" },
+    "autoClose": "86400s"
+  }
+}

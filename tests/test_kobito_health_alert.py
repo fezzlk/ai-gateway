@@ -1,5 +1,6 @@
 import io
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -32,6 +33,22 @@ def test_unreachable_mac_is_reported_by_direct_dm(health):
     call, board, dms = health
     response = call((255, ""))
     assert response.status_code == 503
+    assert len(dms) == 1 and "Macに接続できません" in dms[0]
+
+
+@pytest.mark.parametrize("error", [subprocess.TimeoutExpired("ssh", 15), OSError("no ssh")])
+def test_ssh_timeout_is_reported_by_direct_dm(monkeypatch, error):
+    # A sleeping Mac makes ssh hang, which used to end in a 500 without any DM (LINTEST-33).
+    app = Flask(__name__)
+    app.register_blueprint(run_task.run_task_blueprint)
+    dms = []
+
+    def hang(command, timeout):
+        raise error
+
+    monkeypatch.setattr(run_task, "run_remote_command", hang)
+    monkeypatch.setattr(run_task, "send_dm", dms.append)
+    assert app.test_client().post("/api/kobito-health").status_code == 503
     assert len(dms) == 1 and "Macに接続できません" in dms[0]
 
 

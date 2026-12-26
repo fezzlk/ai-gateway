@@ -92,4 +92,25 @@ kobitoの実行に使うagent（Claude Code / Codex）は、実行のたびにMa
 
 `POST /api/kobito-health`は、heartbeatが15分以上停止した実行、4時間以上起動が確認できない状態、連続失敗を検査する。別のCloud Scheduler等から15分間隔で呼び出すことで、通常のkobitoトリガー自体が止まった場合も検知できる。認証は他の`/api/*`と同じBearer tokenを使う。異常（stale・missing・degraded）やMacに接続できないときは、このサービスから直接SlackのDM（`SLACK_BOT_TOKEN`のボット、宛先は`SLACK_ALERT_USER_ID`）で通知する。Macが止まっていても届くようにするため、Mac側の受付を経由しない（FEZ-282）。Boardには記録だけを残し、Board経由の通知はしない。
 
+### ai-gateway自体の停止検知
+
+`/api/kobito-health`はai-gatewayの中で動くので、コンテナが起動できないとき（Tailscaleの認証切れなど）は通知も出ない。これを外から検知するため、Cloud Monitoringのログベースのアラートを使う。名前が`kobito-`で始まるCloud Schedulerジョブが失敗すると通知し、失敗が続いている間は1日1回だけ知らせる。条件は`monitoring/kobito-scheduler-failure.json`にある。
+
+Macに届かないだけのときも、ジョブは503で失敗するので通知される。`/api/kobito-health`のDMと重なることがあるが、片方の経路が壊れていても届くように、除外していない。ジョブが1つも起動しない場合（Schedulerの一時停止など）は検知できない。
+
+デプロイには含まれないので、プロジェクトごとに一度だけ登録する。通知先は個人情報なので、リポジトリには書かない。
+
+```bash
+gcloud beta monitoring channels create --project=PROJECT_ID \
+  --display-name="kobito alerts" --type=email --channel-labels=email_address=YOU@example.com
+```
+
+```bash
+gcloud monitoring policies create --project=PROJECT_ID \
+  --policy-from-file=monitoring/kobito-scheduler-failure.json \
+  --notification-channels=CHANNEL_NAME
+```
+
+`CHANNEL_NAME`は1つ目のコマンドが表示する`projects/.../notificationChannels/...`。アラートは2026年12月時点では無料。2027-09-01以降に課金が始まる予定なので、[料金](https://cloud.google.com/stackdriver/pricing)を確認する。
+
 監視ジョブを追加する場合も既存の`ai-gateway`・単一リージョンを利用し、Cloud Runのmin instancesやCPU設定は変更しない。

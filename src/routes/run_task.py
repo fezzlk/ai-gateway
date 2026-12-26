@@ -27,7 +27,13 @@ def _board_command(*parts, notify=True):
     command = " ".join(shlex.quote(str(part)) for part in parts)
     # The health alert is delivered as a Slack DM from here, so the Board copy stays silent.
     prefix = "" if notify else "HUMAN_AGENT_NOTIFICATION_BACKEND=none "
-    return run_remote_command(f"{prefix}python3 {config.HUMAN_AGENT_BOARD_CLI} {command}", timeout=15)
+    try:
+        return run_remote_command(f"{prefix}python3 {config.HUMAN_AGENT_BOARD_CLI} {command}", timeout=15)
+    except (subprocess.TimeoutExpired, OSError) as error:
+        # A sleeping Mac drops packets, so ssh hangs until the timeout instead of failing.
+        # Report it like any other unreachable Mac so callers still alert.
+        logger.warning("board command failed: %s", type(error).__name__)
+        return 255, ""
 
 
 _HEALTH_CHECK_STEPS = (
